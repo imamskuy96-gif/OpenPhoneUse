@@ -199,7 +199,12 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
         val session = live
         when {
             !chat.running.value -> withMicrophone { begin("", talk = true) }
-            session == null -> Unit // still starting
+            session == null -> withMicrophone {
+                scope.launch {
+                    chat.stopAndWait()
+                    begin("", talk = true)
+                }
+            }
             session.hasMicrophone -> bubble?.setVoice(session.setVoice(!session.voice))
             // This session began before the microphone was allowed.
             else -> withMicrophone {
@@ -212,7 +217,10 @@ internal object SkydiveRuntime : LiveSession, SkydiveBubble.Actions {
     }
 
     private fun begin(text: String, talk: Boolean) {
-        if (agent != null) return // the offline check
+        if (agent != null) {
+            bubble?.notice(tr("Still checking the connection. Try again in a moment.", "연결을 확인 중이에요. 잠시 뒤 다시 시도해 주세요."))
+            return
+        }
         val blocked = blocker()
         if (blocked != null) {
             bubble?.said(text)

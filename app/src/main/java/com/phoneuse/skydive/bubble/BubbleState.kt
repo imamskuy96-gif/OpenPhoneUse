@@ -29,7 +29,7 @@ internal data class BubbleState(
     }
 
     /** Something the app has to say: why a session ended or could not start. */
-    fun noticed(text: String) = add(TalkLine.From.NOTICE, text, peek = true)
+    fun noticed(text: String) = add(TalkLine.From.NOTICE, text, peek = true).copy(open = true, peek = null)
 
     fun peekOver(id: Long) = if (peek == id) copy(peek = null) else this
 
