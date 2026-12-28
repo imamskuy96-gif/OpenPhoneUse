@@ -33,6 +33,14 @@ android {
             "keyPassword" to "RELEASE_KEY_PASSWORD",
         ).forEach { (key, env) -> System.getenv(env)?.takeIf { it.isNotEmpty() }?.let { setProperty(key, it) } }
     }
+    val debugKeys = Properties().apply {
+        mapOf(
+            "storeFile" to "DEBUG_KEYSTORE_PATH",
+            "storePassword" to "DEBUG_KEYSTORE_PASSWORD",
+            "keyAlias" to "DEBUG_KEY_ALIAS",
+            "keyPassword" to "DEBUG_KEY_PASSWORD",
+        ).forEach { (key, env) -> System.getenv(env)?.takeIf { it.isNotEmpty() }?.let { setProperty(key, it) } }
+    }
     signingConfigs {
         if (releaseKeys.isNotEmpty()) create("release") {
             storeFile = file(releaseKeys.getProperty("storeFile"))
@@ -40,11 +48,18 @@ android {
             keyAlias = releaseKeys.getProperty("keyAlias")
             keyPassword = releaseKeys.getProperty("keyPassword")
         }
+        if (debugKeys.isNotEmpty()) create("debugConfig") {
+            storeFile = file(debugKeys.getProperty("storeFile"))
+            storePassword = debugKeys.getProperty("storePassword")
+            keyAlias = debugKeys.getProperty("keyAlias")
+            keyPassword = debugKeys.getProperty("keyPassword")
+        }
     }
     buildTypes {
         debug {
             // Installs beside the released app.
             applicationIdSuffix = ".skydive"
+            signingConfig = signingConfigs.findByName("debugConfig")
         }
         release {
             isMinifyEnabled = true

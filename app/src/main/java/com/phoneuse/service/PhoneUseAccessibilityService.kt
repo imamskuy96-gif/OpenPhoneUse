@@ -13,12 +13,16 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.phoneuse.BuildConfig
+import com.phoneuse.app.AppGraph
+import com.phoneuse.app.Source
 import com.phoneuse.overlay.AgentPhase
 import com.phoneuse.overlay.OverlayManager
 import com.phoneuse.overlay.OverlayUserGate
 import com.phoneuse.risk.RiskCategory
 import com.phoneuse.routine.RoutineDeviceWatcher
 import com.phoneuse.screen.TreeCompressor
+import com.phoneuse.skydive.bubble.SkydiveBubble
+import com.phoneuse.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +43,8 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     /** Routine device triggers live here: this service stays alive, so its receivers keep arriving. */
     private var routineWatcher: RoutineDeviceWatcher? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val bubbleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var bubble: SkydiveBubble? = null
 
     /** Created on connect; null while the service is not connected. */
     var overlay: OverlayManager? = null
@@ -70,6 +76,7 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         val manager = OverlayManager(this)
         overlay = manager
         controller.overlay = manager
+        showBubble(manager)
         return manager
     }
 
@@ -137,6 +144,25 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         overlay?.onHandoffWindowsChanged(ws)
     }
 
+
+    private fun showBubble(manager: OverlayManager) {
+        bubble?.close()
+        val b = SkydiveBubble(this, object : SkydiveBubble.Actions {
+            override fun submit(text: String) {
+                runCatching { if (!AppGraph.runner.steer(text)) AppGraph.runner.send(null, text, Source.ASSIST) }
+            }
+            override fun toggleVoice() { overlay?.show() }
+            override fun stop() { runCatching { AppGraph.runner.stop() } }
+            override fun openChat() { overlay?.show() }
+            override fun openSettings() {
+                startActivity(Intent(this@PhoneUseAccessibilityService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            override fun close() { bubble?.collapse() }
+        }, level = { 0f })
+        bubble = b
+        b.show(bubbleScope)
+    }
+
     override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -151,6 +177,8 @@ class PhoneUseAccessibilityService : AccessibilityService() {
     }
 
     private fun clear() {
+        bubble?.close()
+        bubble = null
         overlay?.destroy()
         overlay = null
         controller.overlay = null
