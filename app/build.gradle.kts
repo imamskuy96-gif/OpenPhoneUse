@@ -59,7 +59,6 @@ android {
         debug {
             // Installs beside the released app.
             applicationIdSuffix = ".skydive"
-            signingConfig = signingConfigs.findByName("debugConfig")
         }
         release {
             isMinifyEnabled = true
