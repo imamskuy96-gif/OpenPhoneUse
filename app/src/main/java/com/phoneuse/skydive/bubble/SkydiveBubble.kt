@@ -141,6 +141,8 @@ internal class SkydiveBubble(
     }
 
     fun show(scope: CoroutineScope) {
+        active?.takeIf { it !== this }?.close()
+        active = this
         this.scope = scope
         sync()
         orb.attach(manager, orbParams)
@@ -160,12 +162,12 @@ internal class SkydiveBubble(
 
     /** Runs [block] (a gesture) while touches on the bubble go to the app underneath, so Skydive can never press it. */
     suspend fun <T> passThrough(block: suspend () -> T): T {
-        setFlag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, true, orbParams, cardParams)
+        setFlag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, true, cardParams)
         try {
             delay(FLAGS_APPLY_MS)
             return block()
         } finally {
-            setFlag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, false, orbParams, cardParams)
+            setFlag(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, false, cardParams)
         }
     }
 
@@ -224,6 +226,7 @@ internal class SkydiveBubble(
     fun close() {
         if (isClosed) return
         isClosed = true
+        if (active === this) active = null
         onClosed()
         peekTimer?.cancel()
         settling?.cancel()
@@ -319,6 +322,7 @@ internal class SkydiveBubble(
 
     /** A question waits for its answer first; behind it nothing would be seen to open. */
     private fun toggle() = when {
+        shown.running -> actions.stop()
         state.value.card != null -> Unit
         shown.open -> collapse()
         else -> open()
@@ -437,6 +441,7 @@ internal class SkydiveBubble(
     }
 
     private companion object {
+        private var active: SkydiveBubble? = null
         val INSETS = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
 
         /** Time for the input dispatcher to take the new window flags (OverlayManager waits the same way). */
