@@ -26,7 +26,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.abs
@@ -208,23 +207,6 @@ class ToolExecutor(
 
     /** True while the delegate helper's call runs: the helper never saw the user's words (see [userAuthorized]). */
     private var helperCall = false
-
-    /** Identical non-device calls already made since the last device action; a third is refused. */
-    private val recentDataCalls = ArrayDeque<String>()
-    /** Non-device calls in a row; past the cap the model must act on the screen or finish. */
-    private var dataStreak = 0
-
-    /** Tool-call fingerprint with argument keys sorted, so reordered JSON still counts as the same call. */
-    private fun fingerprint(name: String, argumentsJson: String): String {
-        fun canon(e: JsonElement): String = when (e) {
-            is JsonObject -> e.entries.sortedBy { it.key }
-                .joinToString(",", "{", "}") { "\"" + it.key + "\":" + canon(it.value) }
-            is JsonArray -> e.joinToString(",", "[", "]") { canon(it) }
-            else -> e.toString()
-        }
-        val args = try { canon(Json.parseToJsonElement(argumentsJson)) } catch (e: Exception) { argumentsJson }
-        return name + " " + args
-    }
 
     /** This run's tool modules, from [ToolRegistry] unless a test passes its own list. */
     private val modules: List<ToolModule> = registry(
@@ -470,20 +452,6 @@ class ToolExecutor(
         onFact: suspend (ActionFact) -> Unit = {},
     ): ToolResult {
         helperCall = fromHelper
-        if (call.name in DEVICE_TOOLS && call.name !in setOf("get_screen", "screenshot", "wait")) {
-            recentDataCalls.clear()
-            dataStreak = 0
-        } else if (call.name !in setOf("finish", "ask_user", "show_card", "note_outcome")) {
-            val key = fingerprint(call.name, call.argumentsJson)
-            if (recentDataCalls.count { it == key } >= 2) {
-                return error("STOPPED: you already called ${call.name} with the same arguments twice and got the same result. Do not call it again. Act on the screen with what you have, try a different tool, or finish and tell the user what you found.")
-            }
-            dataStreak++
-            if (dataStreak > 6) {
-                return error("STOPPED: that is $dataStreak data calls in a row without touching the screen. Stop gathering. Use what you have: act on the screen now, or finish and tell the user what you found.")
-            }
-            recentDataCalls.addLast(key)
-        }
         if (call.name in DEVICE_TOOLS && call.name !in setOf("open_app", "tap", "get_screen", "screenshot")) trail?.reset()
         if (call.name in DEVICE_TOOLS) actionSession = device.interruptions()
         return try {

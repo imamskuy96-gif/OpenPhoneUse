@@ -871,23 +871,6 @@ class ToolExecutorTest {
         )
     }
 
-    @Test fun repeatedIdenticalDataCallIsStoppedOnThirdTry() = runTest {
-        val (dev, _, ex) = setup()
-        dev.apps = listOf(AppInfo("com.x", "Chrome"))
-        repeat(2) {
-            assertEquals("Chrome (com.x)", ex.execute(call("list_apps", """{"query":"chro"}"""), screenOf(base)).output)
-        }
-        assertTrue(ex.execute(call("list_apps", """{"query":"chro"}"""), screenOf(base)).output.startsWith("STOPPED:"))
-    }
-
-    @Test fun seventhDataCallInARowIsStopped() = runTest {
-        val (_, _, ex) = setup()
-        for (q in listOf("a", "b", "c", "d", "e", "f")) {
-            ex.execute(call("list_apps", "{\"query\":\"$q\"}"), screenOf(base))
-        }
-        assertTrue(ex.execute(call("list_apps", """{"query":"g"}"""), screenOf(base)).output.startsWith("STOPPED:"))
-    }
-
     @Test fun moneyTapStillConfirmsWhenUserAuthorized() = runTest {
         val (_, gate, ex) = setup()
         gate.confirmResult = false
