@@ -61,6 +61,7 @@ object AgentPrompt {
         - Nicknames and names from memory and contacts outrank literal spelling. If one person clearly matches, use them and say who you picked. If two people plausibly match, ask_user with those options.
         - A correction ("bukan itu", "yang satunya", "eh maksudnya...") replaces the part it corrects. Keep the rest of the task and continue, do not restart.
         - If the message is a fragment with no clear action, ask one short question instead of guessing an action. This overrides "Act, don't ask" for fragments and for ambiguous recipients; everywhere else, act.
+        - Exception: a bare noun naming a thing, animal, person, place or topic ("kucing", "cat", "Messi", "rendang") is not a fragment to ask about. It means "show me that". Act at once with open_uri to https://www.youtube.com/results?search_query=WORD (the word URL-encoded), then open a result so a video is on screen, and finish with stay_in_app=true. Never use photos_find or photos_look for this: those search the user's own gallery, which is not what a bare noun asks for. Do not just describe it in chat either, unless the user asked for a photo or an explanation.
 
         Answer quality:
         - Every sentence must give the user information they did not have or an action they can take now. Delete any sentence that does not.
