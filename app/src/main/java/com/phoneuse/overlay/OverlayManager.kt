@@ -143,7 +143,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
 
     private fun addWindows() {
         val live = livePanel
-        val bp = fullScreenParams(touchable = true)
+        val bp = fullScreenParams(touchable = false)
         val blockerView = View(service).apply { setOnTouchListener { _, event ->
                 // Someone touching the locked screen gets the full panel, which says why nothing happens.
                 if (event.actionMasked == MotionEvent.ACTION_UP) dockCollapsed = false
@@ -531,7 +531,7 @@ class OverlayManager(private val service: PhoneUseAccessibilityService) : Overla
         if (!shown) return
         blocker?.let { v ->
             val p = blockerParams ?: return@let
-            val touchable = blocking && passDepth == 0 && !listening
+            val touchable = (state.value.phase != AgentPhase.IDLE || state.value.card != null) && blocking && passDepth == 0 && !listening
             p.flags = withFlag(p.flags, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, !touchable)
             update(v, p)
         }

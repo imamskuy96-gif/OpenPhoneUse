@@ -151,7 +151,28 @@ class PhoneUseAccessibilityService : AccessibilityService() {
             override fun submit(text: String) {
                 runCatching { if (!AppGraph.runner.steer(text)) AppGraph.runner.send(null, text, Source.ASSIST) }
             }
-            override fun toggleVoice() { overlay?.show() }
+            override fun toggleVoice() {
+                if (com.phoneuse.assist.VoiceBridge.activeSession.value != null) return
+                val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+                if (keyguardManager.isKeyguardLocked) {
+                    overlay?.show()
+                    return
+                }
+                val id = com.phoneuse.assist.VoiceBridge.request { text ->
+                    if (!text.isNullOrBlank()) {
+                        runCatching { if (!AppGraph.runner.steer(text)) AppGraph.runner.send(null, text, Source.ASSIST) }
+                    }
+                }
+                try {
+                    startActivity(
+                        Intent(this@PhoneUseAccessibilityService, com.phoneuse.assist.AssistVoiceActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                            .putExtra(com.phoneuse.assist.AssistVoiceActivity.EXTRA_BRIDGE_SESSION, id)
+                    )
+                } catch (e: Exception) {
+                    com.phoneuse.assist.VoiceBridge.deliver(id, null)
+                }
+            }
             override fun stop() { runCatching { AppGraph.runner.stop() } }
             override fun openChat() { overlay?.show() }
             override fun openSettings() {
