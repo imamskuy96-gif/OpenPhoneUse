@@ -39,7 +39,7 @@ internal object LiveProtocol {
 
     fun setup(control: Boolean) = buildJsonObject {
         putJsonObject("setup") {
-            put("model", "models/gemini-live-1")
+            put("model", "models/gemini-4-live")
             putJsonObject("generationConfig") { putJsonArray("responseModalities") { add("AUDIO") } }
             putJsonObject("contextWindowCompression") { putJsonObject("slidingWindow") {} }
             putJsonObject("systemInstruction") {
