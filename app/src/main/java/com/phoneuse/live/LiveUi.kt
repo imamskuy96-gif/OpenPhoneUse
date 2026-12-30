@@ -64,7 +64,7 @@ internal fun LiveDialog(close: () -> Unit) {
     val hasKey by remember { settings.providerKey(AuthMode.GEMINI).map { it.isNotBlank() } }.collectAsState(null)
     val connected by PhoneUseAccessibilityService.connected.collectAsState()
     val busy by AppGraph.runner.running.collectAsState()
-    var control by remember { mutableStateOf(false) }
+    var control by remember { mutableStateOf(true) }
     var key by remember { mutableStateOf("") }
     var starting by remember { mutableStateOf(false) }
     fun start() {
@@ -92,7 +92,7 @@ internal fun LiveDialog(close: () -> Unit) {
                 Text(tr("Open another app and speak. Google receives your microphone audio and full screen (up to 1 image/s), including visible notifications. API charges may apply. Stop from the floating bar.",
                     "다른 앱을 열고 말해 보세요. 마이크 소리와 알림을 포함한 전체 화면이 초당 최대 1장씩 Google에 전송돼요. API 요금이 발생할 수 있어요. 화면 위 바에서 종료하세요."),
                     color = pu.text2, fontSize = 14.sp, lineHeight = 21.sp)
-                Segmented(listOf(false to tr("Guide", "화면 안내"), true to tr("Confirm steps", "승인 후 조작")), control, { if (!starting) control = it })
+                Segmented(listOf(false to tr("Guide", "화면 안내"), true to tr("Control", "조작")), control, { if (!starting) control = it })
                 Text(if (control) tr("Review each tap, swipe, text edit or Back before it runs. Handle sensitive actions yourself.",
                     "탭, 밀기, 글자 입력, 뒤로 가기를 한 번씩 확인해요. 민감한 작업은 직접 진행하세요.")
                     else tr("Gemini points to controls and talks you through each step. You do the tapping.",

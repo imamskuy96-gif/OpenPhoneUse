@@ -29,7 +29,7 @@ internal class LivePanel(val control: Boolean) {
     val pointer = MutableStateFlow<Pixel?>(null)
 }
 
-internal data class LiveStep(val request: InputItem.FunctionCall?, val preview: Proposal)
+internal data class LiveStep(val request: InputItem.FunctionCall?, val preview: Proposal, val needsConfirmation: Boolean)
 
 /** Rebuild every argument locally. No user_authorized, submit, URIs, batches or arbitrary tool names. */
 internal fun LiveCall.validate(control: Boolean, width: Int, height: Int): LiveStep? {
@@ -47,28 +47,37 @@ internal fun LiveCall.validate(control: Boolean, width: Int, height: Int): LiveS
     // a declared risk: the executor's card for it is refused (see LiveScreen.perform).
     val risk = (args["risk"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.lowercase() ?: "none"
     if (risk !in LIVE_RISKS) return null
+    
+    val needsConfirmation = risk == "money" || risk == "security" || risk == "delete" || risk == "send"
+    
     fun call(tool: String, body: JsonObjectBuilder.() -> Unit) =
         InputItem.FunctionCall(id, tool, buildJsonObject { body(); put("risk", risk) }.toString())
     return when (name) {
         "point", "tap", "type_text" -> {
             val p = point("") ?: return null
-            if (name == "point") return LiveStep(null, Proposal("", p))
+            if (name == "point") return LiveStep(null, Proposal("", p), false)
             val text = if (name == "type_text") {
                 (args["text"] as? JsonPrimitive)?.takeIf { it.isString }?.content
                     ?.takeIf { it.isNotBlank() && it.length <= 120 && it.none(Char::isISOControl) } ?: return null
             } else null
             val label = if (text == null) tr("Tap the marked spot?", "표시한 곳을 누를까요?")
                 else tr("Replace field with “$text”?", "입력란을 ‘$text’로 바꿀까요?")
-            LiveStep(call(name) { put("x", p.x); put("y", p.y); text?.let { put("text", it) } }, Proposal(label, p))
+            LiveStep(call(name) { put("x", p.x); put("y", p.y); text?.let { put("text", it) } }, 
+                     Proposal(label, p), needsConfirmation)
         }
         "swipe" -> {
             val a = point("1") ?: return null
             val b = point("2") ?: return null
             LiveStep(call(name) {
                 put("x1", a.x); put("y1", a.y); put("x2", b.x); put("y2", b.y)
-            }, Proposal(tr("Swipe along the arrow?", "화살표 방향으로 밀까요?"), a, b))
+            }, Proposal(tr("Swipe along the arrow?", "화살표 방향으로 밀까요?"), a, b), needsConfirmation)
         }
-        "back" -> LiveStep(call("press_key") { put("key", "back") }, Proposal(tr("Go back?", "뒤로 갈까요?"), null))
+        "open_app" -> {
+            val name = (args["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?.takeIf { it.isNotBlank() && it.length <= 64 } ?: return null
+            LiveStep(call("open_app") { put("name", name) }, Proposal(tr("Open $name?", "$name 앱을 열까요?"), null), needsConfirmation)
+        }
+        "back" -> LiveStep(call("press_key") { put("key", "back") }, Proposal(tr("Go back?", "뒤로 갈까요?"), null), needsConfirmation)
         else -> null
     }
 }
@@ -153,8 +162,10 @@ internal class LiveScreen(
         panel.pointer.value = null
         panel.proposal.value = prompt
         try {
-            if (withTimeoutOrNull(15_000) { prompt.decision.await() } != true) return "Declined. Do not retry."
-            if (points.any { covered(it) } || device.confirmationSnapshot() != screen || !shareable(screen)) return stale
+            if (step.needsConfirmation) {
+                if (withTimeoutOrNull(15_000) { prompt.decision.await() } != true) return "Declined. Do not retry."
+                if (points.any { covered(it) } || device.confirmationSnapshot() != screen || !shareable(screen)) return stale
+            }
         } finally {
             panel.proposal.value = null
         }
