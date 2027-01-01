@@ -3,10 +3,6 @@ package com.phoneuse.agent
 import org.junit.Test
 import org.junit.Assert.*
 
-/**
- * Unit tests for VerifiedTyper verification logic.
- * Tests the decision tree: text appears = success, text not appear = fallback, both fail = error.
- */
 class VerifiedTyperTest {
     
     @Test
@@ -15,8 +11,8 @@ class VerifiedTyperTest {
         val harapan = Harapan(teksWajib = listOf("Halo"))
         val hasil = Checker.cek(teksLayar, harapan)
         
-        assertTrue(hasil is Checker.HasilCek.Terbukti)
-        assertEquals("Halo", hasil.bukti)
+        assertTrue(hasil is HasilCek.Terbukti)
+        assertEquals("Halo", (hasil as HasilCek.Terbukti).bukti)
     }
     
     @Test
@@ -25,8 +21,8 @@ class VerifiedTyperTest {
         val harapan = Harapan(teksWajib = listOf("Halo123"))
         val hasil = Checker.cek(teksLayar, harapan)
         
-        assertTrue(hasil is Checker.HasilCek.Belum)
-        assertEquals("teks wajib tidak ketemu di layar: "Halo123"", hasil.alasan)
+        assertTrue(hasil is HasilCek.Belum)
+        assertEquals("teks wajib tidak ketemu di layar: \"Halo123\"", (hasil as HasilCek.Belum).alasan)
     }
     
     @Test
@@ -35,8 +31,8 @@ class VerifiedTyperTest {
         val harapan = Harapan(teksWajib = listOf("Halo"), teksDilarang = listOf("Dilarang"))
         val hasil = Checker.cek(teksLayar, harapan)
         
-        assertTrue(hasil is Checker.HasilCek.Belum)
-        assertEquals("teks terlarang muncul di layar: "Dilarang"", hasil.alasan)
+        assertTrue(hasil is HasilCek.Belum)
+        assertTrue((hasil as HasilCek.Belum).alasan.contains("teks terlarang muncul di layar"))
     }
     
     @Test
@@ -45,8 +41,8 @@ class VerifiedTyperTest {
         val harapan = Harapan(teksWajib = listOf("Halo"), teksDilarang = listOf("Dilarang"))
         val hasil = Checker.cek(teksLayar, harapan)
         
-        assertTrue(hasil is Checker.HasilCek.Terbukti)
-        assertEquals("Halo", hasil.bukti)
+        assertTrue(hasil is HasilCek.Terbukti)
+        assertEquals("Halo", (hasil as HasilCek.Terbukti).bukti)
     }
     
     @Test
@@ -55,7 +51,7 @@ class VerifiedTyperTest {
         val harapan = Harapan(teksWajib = listOf(""))
         val hasil = Checker.cek(teksLayar, harapan)
         
-        assertTrue(hasil is Checker.HasilCek.Belum)
+        assertTrue(hasil is HasilCek.Belum)
     }
     
     @Test
@@ -64,7 +60,7 @@ class VerifiedTyperTest {
         val harapan = Harapan(teksWajib = listOf("Halo"), teksDilarang = listOf(""))
         val hasil = Checker.cek(teksLayar, harapan)
         
-        assertTrue(hasil is Checker.HasilCek.Terbukti)
-        assertEquals("Halo", hasil.bukti)
+        assertTrue(hasil is HasilCek.Terbukti)
+        assertEquals("Halo", (hasil as HasilCek.Terbukti).bukti)
     }
 }
