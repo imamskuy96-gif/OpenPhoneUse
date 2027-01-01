@@ -28,6 +28,9 @@ class ScreenInterruptedException : Exception("screen changed during voice input"
 interface DeviceController {
     suspend fun snapshot(): ScreenSnapshot
 
+    /** Puts [text] on the system clipboard and pastes it into [node], guarding like [setText]. */
+    suspend fun pasteText(node: UiNode, text: String): Boolean = false
+
     /** A separate observation for evidence. Do not reuse the preceding settle sample. */
     suspend fun confirmationSnapshot(): ScreenSnapshot = snapshot()
 

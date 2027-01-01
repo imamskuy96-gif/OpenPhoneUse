@@ -142,6 +142,10 @@ class ToolExecutor(
     private val confirming: UserGate = ConfirmPolicyGate(gate) {
         confirmSend || !trustUserAuthorized || historyTainted || runThirdParty || fixedSend != null
     }
+    /** The run's ledger for verified typing (see [typeVerified]); tests may leave it empty. */
+    private val ledger = TaskLedger()
+    /** The verified-typing chain; pure logic, the device does the writing (see [VerifiedTyper]). */
+    private val typer = VerifiedTyper()
     /** Third-party text entered this run itself (history aside). */
     @Volatile private var runThirdParty = false
 
@@ -831,12 +835,33 @@ class ToolExecutor(
                 if (allowed(tool, index, now, args, typed = text) == Gate.DENIED) return null
                 if (targetCheck != null && targetCheck(lastRead?.screen ?: now) != index) throw StaleTarget(now)
                 checkInstruction()
-                if (!device.setText(node, text)) throw StepFail("$tool failed")
-                if (args.bool("submit") != true) onEdit?.invoke(PendingEdit(now.packageName, node, text))
-                if (args.bool("submit") == true) {
-                    onPartial(ActionFact.Dispatched(tool, canObserve = false))
-                    checkInstruction()
-                    if (!device.imeEnter(node)) throw StepFail("$tool failed", ActionFact.TextSubmitFailed)
+                // Verified typing: the device does the writing, the chain only accepts what the screen proves.
+                val stepId = ledger.tambah("type_text \"$text\"")
+                ledger.tandaiJalan(stepId)
+                when (val hasil = typer.ketikVerified(
+                    methods = listOf(MetodeKetik.SET_TEXT, MetodeKetik.PASTE),
+                    text = text,
+                    attempt = { metode ->
+                        when (metode) {
+                            MetodeKetik.SET_TEXT -> device.setText(node, text)
+                            MetodeKetik.PASTE -> device.pasteText(node, text)
+                        }
+                    },
+                    readScreen = { TreeCompressor.compress(device.confirmationSnapshot()).text.lines() },
+                )) {
+                    is VerifiedTyperResult.Berhasil -> {
+                        ledger.tandaiTerbukti(stepId, hasil.bukti)
+                        if (args.bool("submit") != true) onEdit?.invoke(PendingEdit(now.packageName, node, text))
+                        if (args.bool("submit") == true) {
+                            onPartial(ActionFact.Dispatched(tool, canObserve = false))
+                            checkInstruction()
+                            if (!device.imeEnter(node)) throw StepFail("$tool failed", ActionFact.TextSubmitFailed)
+                        }
+                    }
+                    is VerifiedTyperResult.Gagal -> {
+                        ledger.tandaiGagal(stepId, hasil.alasan)
+                        throw StepFail("TYPE_FAILED methods=set_text,paste package=${now.packageName}")
+                    }
                 }
             }
             "scroll" -> {

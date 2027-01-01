@@ -3,6 +3,8 @@ package com.phoneuse.service
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -548,6 +550,25 @@ class AccessibilityDeviceController(
         // be replaced.
         if (!overlaps(focused)) return false
         return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    override suspend fun pasteText(node: UiNode, text: String): Boolean {
+        val s = service()
+        val reader = AccessibilityTreeReader(s)
+        // Resolve like setText does, so a stale target stops before any clipboard write.
+        val live = reader.resolve(node) ?: return false
+        if (node.covered || node.password || !node.editable) return false
+        if (!node.focused && !live.isFocused) return false
+        if (live.actionList.none { it.id == AccessibilityNodeInfo.ACTION_PASTE }) return false
+        val cm = s.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
+        val oldClip = cm.primaryClip
+        return try {
+            cm.setPrimaryClip(ClipData.newPlainText("PhoneUse", text))
+            live.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        } finally {
+            // The user's own clipboard comes back whatever the paste did.
+            if (oldClip != null) cm.setPrimaryClip(oldClip)
+        }
     }
 
     override suspend fun imeEnter(node: UiNode): Boolean {
