@@ -24,9 +24,9 @@ internal class DictationSession(
 ) {
     private val timer = Handler(Looper.getMainLooper())
     private val flow = DictationFlow(
-        waitMs = start.waitSeconds * 1_000L,
+        waitMs = start.waitMs ?: start.waitSeconds * 1_000L,
         host = Host(),
-        pauseMs = start.pauseSeconds * 1_000L,
+        pauseMs = start.pauseMs ?: start.pauseSeconds * 1_000L,
         limitAt = start.deadlineMs,
         segmented = segmented,
     )

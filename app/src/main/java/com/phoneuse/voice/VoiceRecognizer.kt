@@ -49,14 +49,17 @@ class VoiceRecognizer(
      * Opens the mic. It waits [waitSeconds] for the first words and [pauseSeconds] after the last ones, however
      * early the recognition service ends an utterance. A screen that sends what it hears without a tap passes
      * [SERVICE_PAUSE]: it then ends when the service does, a second or two after the last word.
+     * [waitMs] and [pauseMs] override those two waits in milliseconds when whole seconds are too coarse.
      */
     fun start(
         languageTag: String,
         waitSeconds: Int = SettingsStore.DEFAULT_DICTATION_WAIT_SECONDS,
         pauseSeconds: Int = waitSeconds,
+        waitMs: Long? = null,
+        pauseMs: Long? = null,
     ) {
         val deadlineMs = SystemClock.uptimeMillis() + DictationFlow.MAX_SESSION_MS
-        begin(VoiceStart(languageTag, waitSeconds, pauseSeconds, deadlineMs))
+        begin(VoiceStart(languageTag, waitSeconds, pauseSeconds, deadlineMs, waitMs = waitMs, pauseMs = pauseMs))
     }
 
     private fun begin(start: VoiceStart) {

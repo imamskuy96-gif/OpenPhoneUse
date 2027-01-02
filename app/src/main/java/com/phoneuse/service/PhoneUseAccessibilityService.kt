@@ -152,24 +152,37 @@ class PhoneUseAccessibilityService : AccessibilityService() {
                 runCatching { if (!AppGraph.runner.steer(text)) AppGraph.runner.send(null, text, Source.ASSIST) }
             }
             override fun toggleVoice() {
-                if (com.phoneuse.assist.VoiceBridge.activeSession.value != null) return
+                // Tap while listening cancels: drop the session, throw the words away, mic off.
+                val active = com.phoneuse.assist.VoiceBridge.activeSession.value
+                if (active != null) {
+                    bubble?.setVoice(false)
+                    // A null result is an explicit cancellation: the words heard so far are not sent.
+                    com.phoneuse.assist.VoiceBridge.deliver(active, null)
+                    return
+                }
                 val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
                 if (keyguardManager.isKeyguardLocked) {
+                    bubble?.setVoice(false)
                     overlay?.show()
                     return
                 }
+                // One tap of the orb: what is said is the command, so nothing waits for a second tap to send it.
                 val id = com.phoneuse.assist.VoiceBridge.request { text ->
-                    if (!text.isNullOrBlank()) {
-                        runCatching { if (!AppGraph.runner.steer(text)) AppGraph.runner.send(null, text, Source.ASSIST) }
-                    }
+                    bubble?.setVoice(false)
+                    val words = cleanWords(text) ?: return@request
+                    // Spoken "cancel" is a way to throw the command away without touching the screen.
+                    if (words == CANCEL_WORD) return@request
+                    runCatching { if (!AppGraph.runner.steer(words)) AppGraph.runner.send(null, words, Source.ASSIST) }
                 }
                 try {
                     startActivity(
                         Intent(this@PhoneUseAccessibilityService, com.phoneuse.assist.AssistVoiceActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                             .putExtra(com.phoneuse.assist.AssistVoiceActivity.EXTRA_BRIDGE_SESSION, id)
+                            .putExtra(com.phoneuse.assist.AssistVoiceActivity.EXTRA_ORB_VOICE, true)
                     )
                 } catch (e: Exception) {
+                    bubble?.setVoice(false)
                     com.phoneuse.assist.VoiceBridge.deliver(id, null)
                 }
             }
@@ -415,6 +428,13 @@ class PhoneUseAccessibilityService : AccessibilityService() {
         const val ACTION_ANSWER = "com.phoneuse.DEBUG_ANSWER"
         const val ACTION_MODEL = "com.phoneuse.DEBUG_MODEL"
         private const val LOG_CHUNK = 3500
+
+        /** The one spoken word that throws an orb command away instead of sending it. */
+        internal const val CANCEL_WORD = "batal"
+
+        /** Cleans a transcript: lowercase, trim, strip trailing punctuation. */
+        internal fun cleanWords(text: String?): String? =
+            text?.trim()?.lowercase()?.trimEnd('.', ',', '!', '?', ';', ':')?.takeIf { it.isNotEmpty() }
 
         /** A system window under 1/this of the screen is a bar, not a panel the user looks at. */
         private const val SMALL_SYSTEM_WINDOW = 4

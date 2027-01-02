@@ -128,6 +128,9 @@ internal data class VoiceStart(
     val pauseSeconds: Int,
     val deadlineMs: Long,
     private val reconnected: Boolean = false,
+    /** The two waits in milliseconds, when a caller needs them finer than whole seconds; null takes the seconds. */
+    val waitMs: Long? = null,
+    val pauseMs: Long? = null,
 ) {
     fun reconnectAfter(error: Int, state: VoiceState): VoiceStart? =
         if (shouldReconnect(error, state.partial, reconnected, state.listening)) copy(reconnected = true) else null

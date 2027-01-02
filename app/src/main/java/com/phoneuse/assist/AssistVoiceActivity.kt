@@ -36,6 +36,7 @@ class AssistVoiceActivity : ComponentActivity() {
         partial = savedInstanceState?.getString(STATE_PARTIAL)
         externalUi = savedInstanceState?.getBoolean(STATE_EXTERNAL) == true
         val id = bridgeId
+        val orb = intent.getBooleanExtra(EXTRA_ORB_VOICE, false)
         if (id != null && VoiceBridge.activeSession.value != id) {
             finish()
             return
@@ -69,7 +70,11 @@ class AssistVoiceActivity : ComponentActivity() {
                     onAudioActivity = { if (id != null) VoiceBridge.heardAudio(id) },
                     canStart = { !done && (id == null || VoiceBridge.activeSession.value == id) },
                     // The assistant's request is sent as soon as it is heard. A dock dictation goes to a draft.
-                    sendsWithoutTap = id == null,
+                    // The orb sends without a second tap: one tap, speak, and the words are the command.
+                    sendsWithoutTap = orb,
+                    // Its own waits: the mic closes after ORB_WAIT_MS of nothing, and sends after ORB_PAUSE_MS quiet.
+                    waitMs = if (orb) ORB_WAIT_MS else null,
+                    pauseMs = if (orb) ORB_PAUSE_MS else null,
                 )
                 val dismiss = {
                     // Explicit cancellation discards even a partial the recognizer already delivered.
@@ -150,7 +155,16 @@ class AssistVoiceActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CONVERSATION = "conversation"
         const val EXTRA_BRIDGE_SESSION = "bridge_session"
+
+        /** The orb's one-tap dictation: the words are the command, sent once the speaker is quiet. */
+        const val EXTRA_ORB_VOICE = "orb_voice"
         private const val STATE_PARTIAL = "partial"
         private const val STATE_EXTERNAL = "external"
+
+        /** How long the orb's mic waits for the first words before it closes with nothing said. */
+        internal const val ORB_WAIT_MS = 5_000L
+
+        /** How long the orb waits after the last word before the words go as a command. */
+        internal const val ORB_PAUSE_MS = 1_200L
     }
 }

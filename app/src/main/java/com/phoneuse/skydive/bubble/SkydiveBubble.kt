@@ -58,8 +58,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Skydive over the other apps: a floating orb that stays between sessions. A tap opens the panel (type, talk, stop),
- * a long press talks at once, and a drag moves it. What Skydive says and asks shows beside the orb.
+ * Skydive over the other apps: a floating orb that stays between sessions. One tap opens the mic (the words go as a
+ * command by themselves), a long press opens the panel to type, and a drag moves it without starting the mic. What
+ * Skydive says and asks shows beside the orb.
  *
  * This class is the two windows, the orb and the card that opens at it: where they are, whether they take touches and
  * the keyboard. The orb has its own because a window that grows jumps for a frame. [BubbleState] is what they show and
@@ -298,10 +299,10 @@ internal class SkydiveBubble(
         OrbFace(
             current, asking = cards.card != null, level, size,
             Modifier.pointerInteropFilter { touch.onTouch(it) }.semantics {
-                contentDescription = tr("Skydive. Tap to open, hold to talk", "Skydive. 누르면 열리고 길게 누르면 말할 수 있어요")
+                contentDescription = tr("Skydive. Tap to talk, hold to type", "Skydive. 누르면 말하고 길게 누르면 입력할 수 있어요")
                 role = Role.Button
                 onClick { toggle(); true }
-                onLongClick { actions.toggleVoice(); true }
+                onLongClick { open(); true }
             },
         )
     }
@@ -320,12 +321,10 @@ internal class SkydiveBubble(
         shown = shown.opened()
     }
 
-    /** A question waits for its answer first; behind it nothing would be seen to open. */
-    private fun toggle() = when {
-        shown.running -> actions.stop()
-        state.value.card != null -> Unit
-        shown.open -> collapse()
-        else -> open()
+    /** One tap: the mic opens and what is said goes as a command, with no second tap to send it. */
+    private fun toggle() {
+        setVoice(true)
+        actions.toggleVoice()
     }
 
     /** The window takes the keyboard only while the field is in use; otherwise it stays with the app underneath. */
@@ -401,10 +400,11 @@ internal class SkydiveBubble(
         private var lastY = 0f
         private var dragging = false
         private var held = false
+        // A long press is for typing: the panel opens. A drag only moves the orb, so neither starts the mic.
         private val hold = Runnable {
             held = true
             orb.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            actions.toggleVoice()
+            open()
         }
 
         fun onTouch(e: MotionEvent): Boolean {

@@ -99,6 +99,9 @@ class VoiceInput internal constructor(
  * [sendsWithoutTap] is for an input whose [onText] acts on the words at once. The saved dictation wait then
  * applies only before the first word, and the recognizer's own end of speech ends the session, so the request
  * goes out as soon as it did before the wait was configurable.
+ *
+ * [waitMs] and [pauseMs] set those two waits in milliseconds when a caller needs them finer than the saved whole
+ * seconds. Each one falls back to the seconds above when it is null.
  */
 @Composable
 fun rememberVoiceInput(
@@ -110,6 +113,8 @@ fun rememberVoiceInput(
     onAudioActivity: () -> Unit = {},
     canStart: () -> Boolean = { true },
     sendsWithoutTap: Boolean = false,
+    waitMs: Long? = null,
+    pauseMs: Long? = null,
 ): VoiceInput {
     val context = LocalContext.current
     val view = LocalView.current
@@ -174,7 +179,7 @@ fun rememberVoiceInput(
                     recognizer.fail(VoiceError.UNAVAILABLE)
                 }
             } else {
-                recognizer.start(language, wait, pause)
+                recognizer.start(language, wait, pause, waitMs, pauseMs)
             }
         }
     }
