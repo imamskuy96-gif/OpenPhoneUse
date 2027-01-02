@@ -7,6 +7,7 @@ import okhttp3.*
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.ByteString.Companion.encodeUtf8
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -44,7 +45,8 @@ class GeminiLiveTest {
             override fun onMessage(webSocket: WebSocket, text: String) { messages.trySend(text) }
         }))
         val endpoint = server.url("/live").toString()
-        val job = launch { connectLive(OkHttpClient(), "mock-key", true, peer, endpoint) }
+        val client = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+        val job = launch { connectLive(client, "mock-key", true, peer, endpoint) }
         try {
             withTimeout(8000) {
                 val ws = connected.await()
